@@ -137,6 +137,7 @@ Maks 150 tegn, tælleren står på kortet. Gør bioen naturlig: den skal ligne n
 6. **Afsløring:** nulstil automatisk efter 1–30 min, notifikationer.
 7. **Relæ:** rum-kode til input fra Fake Google, Noter+ og Calc+.
 8. **Log:** hvad der er sket, og den seneste fejl.
+9. **Tilbage til standard** (nederst): alle indstillinger som fra start, også øve-tilstand. Skabeloner, standard-bioer, login, rum-kode og urskrift bevares.
 
 ## 9. Tjek før show
 - [ ] Øve-chippen er væk (øve-tilstand fra).
