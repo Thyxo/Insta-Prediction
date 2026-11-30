@@ -26,6 +26,8 @@ struct HomeView: View {
         }
         .tint(Theme.accent)
         .sheet(isPresented: $app.loginOpen) { LoginSheet() }
+        .sheet(isPresented: $app.ttLoginOpen) { TikTokLoginSheet() }
+        .fullScreenCover(isPresented: $app.googleOpen) { GoogleView().environment(app) }
         .sheet(isPresented: $app.settingsOpen) { SettingsView() }
         .fullScreenCover(isPresented: $app.lockOpen) { LockScreen().environment(app) }
         .fullScreenCover(isPresented: $app.notesOpen) {
@@ -61,6 +63,19 @@ struct HomeView: View {
                     }
                     Spacer()
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                }
+            }
+            if app.s.useTikTok {
+                Button {
+                    if !app.ttLoggedIn { app.ttLoginOpen = true }
+                } label: {
+                    HStack(spacing: 12) {
+                        SettingsIcon(symbol: "music.note", color: .black)
+                        Text(app.ttLoggedIn ? (app.s.tiktokUser.isEmpty ? "TikTok" : "@\(app.s.tiktokUser)") : "Log ind på TikTok")
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Circle().fill(app.ttLoggedIn ? Theme.accent : .gray).frame(width: 8, height: 8)
+                    }
                 }
             }
             Toggle(isOn: $app.s.practice) {
@@ -151,6 +166,7 @@ struct HomeView: View {
         Section {
             inputRow("Låseskærm", lockSubtitle, "lock.fill", .indigo) { app.lockOpen = true }
             inputRow("Noter", noteSubtitle, "note.text", .yellow) { app.notesOpen = true }
+            inputRow("Google", "Søgning → \(app.s.googleField)", "magnifyingglass", .blue) { app.googleOpen = true }
         } header: { Text("Input") } footer: {
             Text("Tilbage til Bio: 5 hurtige tryk øverst til højre. I Noter også: hold øverst til venstre.")
         }

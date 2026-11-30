@@ -41,6 +41,13 @@ final class AppState {
     var settingsOpen = false
     var lockOpen = false
     var notesOpen = false
+    var googleOpen = false
+    var ttLoggedIn = false
+    var ttLoginOpen = false
+    var ttCurrentBio = ""
+    @ObservationIgnored let tt = TikTok()
+    /// Seneste tekst i Fake Google-feltet (sendes, hvis telefonen låses)
+    @ObservationIgnored var googleQuery = ""
     /// Tilskuerens note lige nu (sendes, hvis telefonen låses)
     @ObservationIgnored var activeNoteID: UUID?
     @ObservationIgnored private var noteRevealed = ""
@@ -118,6 +125,44 @@ final class AppState {
     func checkLogin() async {
         loggedIn = await ig.isLoggedIn()
         if loggedIn { await refreshProfile(quiet: true) }
+        ttLoggedIn = await tt.isLoggedIn()
+    }
+
+    // MARK: TikTok
+
+    func ttDidLogin() async {
+        ttLoggedIn = true
+        add(.ok, "Logget ind på TikTok")
+        await ttRefresh(quiet: false)
+    }
+
+    func ttRefresh(quiet: Bool = true) async {
+        do {
+            if s.tiktokUser.isEmpty { s.tiktokUser = try await tt.username() }
+            ttCurrentBio = try await tt.bio(user: s.tiktokUser)
+            if s.tiktokDefaultBio.isEmpty && !ttCurrentBio.isEmpty {
+                s.tiktokDefaultBio = ttCurrentBio
+                add(.info, "Din TikTok-bio er gemt som standard")
+            }
+            if !quiet { add(.ok, "Læste TikTok @\(s.tiktokUser)") }
+        } catch {
+            if case TTError.notLoggedIn = error { ttLoggedIn = false }
+            lastError = error.localizedDescription
+            if !quiet { add(.error, error.localizedDescription) }
+        }
+    }
+
+    func ttLogout() async {
+        await tt.logout()
+        ttLoggedIn = false
+        ttCurrentBio = ""
+        add(.info, "Logget ud af TikTok")
+    }
+
+    /// Åbn TikTok-profilen i den usynlige browser, så afsløringen går hurtigt
+    func ttPrepare() {
+        guard s.useTikTok, ttLoggedIn, !s.practice else { return }
+        tt.prepare(user: s.tiktokUser)
     }
 
     func didLogin() async {
@@ -261,7 +306,7 @@ final class AppState {
         func sec(_ d: Date) -> String {
             String(format: "%.1f", Date().timeIntervalSince(d)).replacingOccurrences(of: ".", with: ",")
         }
-        var t = "Noter: \(ok ? (s.practice ? "øve-afsløring" : "på Instagram") : "ikke sendt") \(sec(started)) sek. efter \(why)"
+        var t = "\(googleOpen ? "Google" : "Noter"): \(ok ? (s.practice ? "øve-afsløring" : "på Instagram") : "ikke sendt") \(sec(started)) sek. efter \(why)"
         if let k = lastKey { t += " · \(sec(k)) sek. efter sidste tast" }
         if UIApplication.shared.applicationState != .active { t += " · telefonen var låst" }
         add(ok ? .ok : .warn, t)
@@ -269,11 +314,64 @@ final class AppState {
 
     /// Noter er åben: hold appen i live, så afsløringen når ud, selv om telefonen låses
     func notesShown(_ shown: Bool) {
-        if shown { keeper.start() } else { activeNoteID = nil; updateKeepAlive() }
+        if shown { keeper.start(); ttPrepare() } else { activeNoteID = nil; updateKeepAlive() }
+    }
+
+    // MARK: Fake Google
+
+    /// Fake Google er åben
+    func googleShown(_ shown: Bool) {
+        googleQuery = ""
+        if shown { keeper.start(); ttPrepare() } else { updateKeepAlive() }
+    }
+
+    /// Tilskueren skriver i søgefeltet
+    func googleTyped(_ q: String) {
+        googleQuery = q
+        noteIdleTask?.cancel()
+        guard s.googleIdle, s.noteIdleSec > 0 else { return }
+        let sec = s.noteIdleSec
+        noteIdleTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(sec * 1_000_000_000))
+            guard let self, !Task.isCancelled else { return }
+            self.googleCaptured(q, why: "pause")
+        }
+    }
+
+    /// Søgning (Søg/forslag) eller pause/låsning: send med det samme
+    func googleCaptured(_ q: String, why: String) {
+        let text = q.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        if why == "søgning" { noteIdleTask?.cancel() }
+        let same = values[s.googleField]?.text == text && values[s.googleField]?.source == "google"
+        if same && noteRevealed == text { return }
+        if !same {
+            values[s.googleField] = FieldValue(text: text, at: Self.nowMs, source: "google")
+            add(.info, "\(s.googleField) ← \(text) (google, \(why))")
+        }
+        lockRevealTask?.cancel()
+        let bg = BackgroundTime()
+        let started = Date()
+        lockRevealTask = Task { [weak self] in
+            defer { bg.end() }
+            guard let self else { return }
+            while self.busy {
+                try? await Task.sleep(nanoseconds: 300_000_000)
+                if Task.isCancelled { return }
+            }
+            if self.rendered.missing.isEmpty {
+                await self.reveal()
+                self.noteRevealed = text
+                self.logNoteTiming(why: why, started: started, lastKey: nil)
+            } else {
+                self.add(.warn, "Venter på: \(self.rendered.missing.joined(separator: ", "))")
+            }
+        }
     }
 
     /// Telefonen låses / appen forlades midt i en note: send med det samme
     private func noteOnLeave() {
+        if googleOpen, s.noteOnLock, !googleQuery.isEmpty { googleCaptured(googleQuery, why: "låsning") }
         guard notesOpen, let id = activeNoteID, let n = fakeNotes.first(where: { $0.id == id }) else { return }
         noteCaptured(n.text, now: true)
     }
@@ -367,7 +465,7 @@ final class AppState {
             values[key] = FieldValue(text: hit.value, at: at, source: path)
             changed = true
             add(.info, "\(key) ← \(hit.value)")
-            if s.notify && !notesOpen && !lockOpen { Notifier.post(key, hit.value) }
+            if s.notify && !notesOpen && !lockOpen && !googleOpen { Notifier.post(key, hit.value) }
         }
         if changed, s.autoReveal, fields.allSatisfy({ values[$0] != nil }), rendered.missing.isEmpty {
             Task { await reveal() }
@@ -406,21 +504,35 @@ final class AppState {
 
     func resetBio() async {
         resetTask?.cancel()
-        guard !s.defaultBio.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        let ig = s.useInstagram ? s.defaultBio.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        let tk = s.useTikTok ? s.tiktokDefaultBio.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        guard !ig.isEmpty || !tk.isEmpty else {
             add(.warn, "Ingen standard-bio. Gem din normale bio i indstillinger først.")
             haptic(.warning)
             return
         }
-        if await write(s.defaultBio, label: "Nulstilling") { clearValues() }
+        if await write(ig.isEmpty ? nil : s.defaultBio, tiktok: tk.isEmpty ? nil : s.tiktokDefaultBio, label: "Nulstilling") {
+            clearValues()
+        }
+    }
+
+    /// Skriv i Instagram og/eller TikTok (efter indstillingerne). nil = spring platformen over.
+    @discardableResult
+    private func write(_ text: String, label: String) async -> Bool {
+        await write(s.useInstagram ? text : nil, tiktok: s.useTikTok ? text : nil, label: label)
     }
 
     @discardableResult
-    private func write(_ text: String, label: String) async -> Bool {
+    private func write(_ igText: String?, tiktok ttText: String?, label: String) async -> Bool {
         guard !busy else { add(.warn, "Vent, en ændring er i gang"); return false }
-        guard text.utf16.count <= TemplateEngine.bioLimit else {
-            add(.error, "\(label): \(text.utf16.count) tegn, Instagram tillader \(TemplateEngine.bioLimit)")
+        guard igText != nil || ttText != nil else { add(.warn, "Hverken Instagram eller TikTok er slået til"); return false }
+        if let t = igText, t.utf16.count > TemplateEngine.bioLimit {
+            add(.error, "\(label): \(t.utf16.count) tegn, Instagram tillader \(TemplateEngine.bioLimit)")
             haptic(.error)
             return false
+        }
+        if let t = ttText, t.count > TikTok.bioLimit {
+            add(.warn, "\(label): \(t.count) tegn, TikTok tillader \(TikTok.bioLimit). TikTok kan afvise den.")
         }
         busy = true
         defer { busy = false }
@@ -431,40 +543,64 @@ final class AppState {
             try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
         }
         gate.mark(now: Date().timeIntervalSince1970)
+        let shown = igText ?? ttText ?? ""
+        let quiet = notesOpen || lockOpen || googleOpen
 
         if s.practice {
             lockPulse += 1
-            add(.ok, "ØVE · \(label): \(text)")
+            let where_ = [igText != nil ? "Instagram" : nil, ttText != nil ? "TikTok" : nil].compactMap { $0 }.joined(separator: " + ")
+            add(.ok, "ØVE · \(label) (\(where_)): \(shown)")
             haptic(.success)
-            if s.notify && !notesOpen && !lockOpen { Notifier.post("Øve: \(label)", text) }
-            publishStatus(text, ok: true)
+            if s.notify && !quiet { Notifier.post("Øve: \(label)", shown) }
+            publishStatus(shown, ok: true)
             return true
         }
 
-        do {
-            let method = try await ig.setBio(text, method: s.method)
-            var confirmed = false
-            if let p = try? await ig.profile() {
-                username = p.username
-                currentBio = p.biography
-                confirmed = p.biography.trimmingCharacters(in: .whitespacesAndNewlines) == text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var anyOK = false
+        var errors: [String] = []
+
+        if let text = igText {
+            do {
+                let method = try await ig.setBio(text, method: s.method)
+                var confirmed = false
+                if let p = try? await ig.profile() {
+                    username = p.username
+                    currentBio = p.biography
+                    confirmed = p.biography.trimmingCharacters(in: .whitespacesAndNewlines) == text.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+                add(confirmed ? .ok : .warn, "\(label) Instagram (\(method)): " + (confirmed ? "bekræftet" : "sendt, men ikke bekræftet"))
+                anyOK = true
+            } catch {
+                if case IGError.notLoggedIn = error { loggedIn = false }
+                errors.append("Instagram: \(error.localizedDescription)")
+                add(.error, "\(label) Instagram fejlede: \(error.localizedDescription)")
             }
-            lockPulse += 1
-            add(confirmed ? .ok : .warn, "\(label) (\(method)): " + (confirmed ? "bekræftet" : "sendt, men ikke bekræftet"))
-            lastError = ""
-            haptic(.success)
-            if s.notify && !notesOpen && !lockOpen { Notifier.post("✓ \(label)", text) }
-            publishStatus(text, ok: true)
-            return true
-        } catch {
-            if case IGError.notLoggedIn = error { loggedIn = false }
-            lastError = error.localizedDescription
-            add(.error, "\(label) fejlede: \(error.localizedDescription)")
-            haptic(.error)
-            if s.notify && !notesOpen && !lockOpen { Notifier.post("Fejl: \(label)", error.localizedDescription) }
-            publishStatus(text, ok: false)
-            return false
         }
+
+        if let text = ttText {
+            do {
+                let confirmed = try await tt.setBio(text, user: s.tiktokUser)
+                if confirmed { ttCurrentBio = text }
+                add(confirmed ? .ok : .warn, "\(label) TikTok: " + (confirmed ? "bekræftet" : "sendt, men ikke bekræftet"))
+                anyOK = true
+            } catch {
+                if case TTError.notLoggedIn = error { ttLoggedIn = false }
+                errors.append(error.localizedDescription)
+                add(.error, "\(label) TikTok fejlede: \(error.localizedDescription)")
+            }
+        }
+
+        lastError = errors.joined(separator: "\n")
+        if anyOK {
+            lockPulse += 1
+            haptic(.success)
+            if s.notify && !quiet { Notifier.post("✓ \(label)", shown) }
+        } else {
+            haptic(.error)
+            if s.notify && !quiet { Notifier.post("Fejl: \(label)", lastError) }
+        }
+        publishStatus(shown, ok: anyOK && errors.isEmpty)
+        return anyOK
     }
 
     func openProfile() {
@@ -485,7 +621,7 @@ final class AppState {
     }
 
     private func haptic(_ t: UINotificationFeedbackGenerator.FeedbackType) {
-        guard !lockOpen, !notesOpen else { return }   // tilskueren kan holde telefonen
+        guard !lockOpen, !notesOpen, !googleOpen else { return }   // tilskueren kan holde telefonen
         UINotificationFeedbackGenerator().notificationOccurred(t)
     }
 }

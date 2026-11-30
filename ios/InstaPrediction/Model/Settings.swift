@@ -45,6 +45,16 @@ struct Settings: Codable, Equatable {
     var lockFocus = ""               // fx "Forstyr ikke" (tom = skjult)
     var lockFooter = ""              // lille tekst i bunden, fx dit navn
 
+    // Platforme
+    var useInstagram = true          // skriv i Instagram-bioen
+    var useTikTok = false            // skriv også i TikTok-bioen
+    var tiktokUser = ""              // dit TikTok-brugernavn (findes selv efter login)
+    var tiktokDefaultBio = ""        // din normale TikTok-bio (Nulstil)
+
+    // Fake Google (input): søgningen i Bios egen browser
+    var googleField = "ord"          // feltet søgningen skrives i
+    var googleIdle = true            // send også, når de stopper med at skrive (noteIdleSec)
+
     // Noter (input): tilskueren skriver i en falsk Noter-app
     var noteField = "ord"            // feltet teksten skrives i
     var noteMode = "sidste"          // NoteInput.modes

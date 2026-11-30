@@ -81,6 +81,21 @@ Bios Noter er en klon af iOS 26 Noter: noteliste med Fastgjort/I går/Sidste 7 d
 Kun noter oprettet, mens Noter er åben, tæller. **Tag:** sidste linje, første linje, hele noten, sidste ord eller et kort ("hjerter konge", "KH"). **Tøm noten bagefter** får teksten til at forsvinde.
 Bruger du **Noter+**, virker det også via relæet (felt `force.name`).
 
+## 5b. Rutine: Fake Google
+**Opsætning:** ⚙︎ → **Google** → feltet `{ord}`. Skabelon **Ord**.
+
+1. Tryk **Google** i Bio. Telefonen viser Googles forside i Safari (glas-bundlinje med google.com).
+2. *"Google lige et ord, du tænker på."* Tilskueren trykker på feltet ("Spørg Google"), skriver og trykker Søg (eller vælger et forslag).
+3. Bio sender med det samme, og siden går videre til den ægte Google-søgning. Pause i skrivningen og låsning sender også.
+4. Ud: 5 hurtige tryk øverst til højre eller hold øverst til venstre.
+
+## 5c. TikTok
+⚙︎ → **TikTok** → slå *Skriv i TikTok-bioen* til → **Log ind på TikTok** (computer-udgaven af tiktok.com; zoom med to fingre). Brugernavn og nuværende bio findes selv.
+- Afsløring og Nulstil skriver i begge bioer (Instagram kan slås fra under ⚙︎ → Instagram).
+- Bio gør det, du selv ville gøre på tiktok.com: *Rediger profil → Bio → Gem*, i en usynlig browser. Det tager et par sekunder og kræver, at Bio er åben. Brug "send når de stopper med at skrive".
+- TikTok-bioen må højst være 80 tegn.
+- Virker det ikke, står der i loggen, hvilket trin der fejlede (fx *knappen "Rediger profil"*). Send mig linjen.
+
 ## 6. Låseskærm: genveje
 | Hvad | Sådan |
 |---|---|

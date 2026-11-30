@@ -213,23 +213,23 @@ enum CookieVault {
         var httpOnly: Bool
     }
 
-    private static var url: URL {
+    private static func url(_ name: String) -> URL {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("instagram-session.json")
+        return dir.appendingPathComponent("\(name)-session.json")
     }
 
-    static func save(_ cookies: [HTTPCookie]) {
+    static func save(_ cookies: [HTTPCookie], as name: String = "instagram") {
         let list = cookies.map {
             Stored(name: $0.name, value: $0.value, domain: $0.domain, path: $0.path,
                    expires: $0.expiresDate, secure: $0.isSecure, httpOnly: $0.isHTTPOnly)
         }
         guard let data = try? JSONEncoder().encode(list) else { return }
-        try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        try? data.write(to: url(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
-    static func load() -> [HTTPCookie]? {
-        guard let data = try? Data(contentsOf: url),
+    static func load(as name: String = "instagram") -> [HTTPCookie]? {
+        guard let data = try? Data(contentsOf: url(name)),
               let list = try? JSONDecoder().decode([Stored].self, from: data) else { return nil }
         let now = Date()
         let cookies = list.compactMap { c -> HTTPCookie? in
@@ -243,5 +243,5 @@ enum CookieVault {
         return cookies.isEmpty ? nil : cookies
     }
 
-    static func clear() { try? FileManager.default.removeItem(at: url) }
+    static func clear(as name: String = "instagram") { try? FileManager.default.removeItem(at: url(name)) }
 }

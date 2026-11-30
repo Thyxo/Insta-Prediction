@@ -28,6 +28,14 @@ Insta Prediction: native iOS-app (Swift/SwiftUI, XcodeGen, ingen .xcodeproj i gi
 - Ud: 5 tryk øverst til højre eller hold øverst til venstre i 1 sek.
 - Appen er dansk lokaliseret (`da.lproj`, `CFBundleLocalizations`), så systemtekster (Søg, Kopiér, Del, tastaturforslag) er danske.
 
+## Fake Google (input)
+- `Views/GoogleView.swift`: `Google/google.html` (fra Thyxo/FakeGoogle, relæ fjernet) i en WKWebView med Safari iOS 26-bundlinje. Siden sender `{t: live|search, q}` via `webkit.messageHandlers.bio` → `AppState.googleTyped` (pause, `noteIdleSec`) / `googleCaptured` (Søg = med det samme) → feltet `googleField`. Derefter ægte google.com/search. Låsning sender `googleQuery`.
+- `SecretExitZones` (5 tryk øverst til højre / hold øverst til venstre) bruges også her.
+
+## TikTok
+- `App/TikTok.swift`: ingen API og web-kald skal signeres af TikToks JS, så Bio styrer siden: usynlig WKWebView (computer-UA, samme cookies som `TikTokLoginSheet`), åbner `tiktok.com/@bruger`, klikker `[data-e2e=edit-profile-entrance]` / "Rediger profil", sætter textarea via native setter + input-event, klikker `[data-e2e=edit-profile-save]` / "Gem". Læser bio/brugernavn fra `__UNIVERSAL_DATA_FOR_REHYDRATION__`. Fejl nævner trinnet. Kræver at appen er åben (JS sover når låst). Bio maks 80 tegn.
+- `AppState.write(ig:tiktok:)` skriver til de platforme, der er slået til (`useInstagram`, `useTikTok`). Cookies gemmes også i `CookieVault(as: "tiktok")`.
+
 ## UI
 - Designsystem = iOS' egne komponenter, som ejerens app Mindtrace: `List`/`Form` i `.insetGrouped`, mørk, teal accent (`Theme.accent` i `Views/Theme.swift`), farvede ikon-firkanter (`SettingsIcon`), store pille-knapper (`PillButton`). Ingen egne baggrunde eller hjemmeside-agtige kort.
 - Hovedskærm `Views/HomeView.swift`: Konto, Forudsigelse (skabelon, felter, bio-preview, Afslør/Nulstil), Input (låseskærm). Alt andet i Indstillinger.

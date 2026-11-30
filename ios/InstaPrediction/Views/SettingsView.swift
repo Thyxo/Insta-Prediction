@@ -19,9 +19,11 @@ struct SettingsView: View {
 
                 Section {
                     link("Instagram", "person.crop.circle.fill", .pink) { InstagramSettings() }
+                    link("TikTok", "music.note", .black) { TikTokSettings() }
                     link("Skabeloner", "text.quote", .purple) { TemplatesView() }
                     link("Låseskærm", "lock.iphone", .indigo) { LockSettings() }
                     link("Noter", "note.text", .yellow) { NoteSettings() }
+                    link("Google", "magnifyingglass", .blue) { GoogleSettings() }
                     link("Afsløring", "sparkles", .orange) { RevealSettings() }
                     link("Relæ", "antenna.radiowaves.left.and.right", .green) { RelaySettings() }
                 }
@@ -65,6 +67,9 @@ struct InstagramSettings: View {
     var body: some View {
         @Bindable var app = app
         Form {
+            Section {
+                Toggle("Skriv i Instagram-bioen", isOn: $app.s.useInstagram)
+            }
             Section {
                 if app.loggedIn {
                     LabeledContent("Konto", value: app.username.isEmpty ? "Logget ind" : "@\(app.username)")
@@ -177,6 +182,88 @@ struct NoteSettings: View {
     private var fieldChoices: [String] {
         var f = app.s.allFields
         if !f.contains(app.s.noteField) { f.append(app.s.noteField) }
+        return f
+    }
+}
+
+// MARK: TikTok
+
+struct TikTokSettings: View {
+    @Environment(AppState.self) private var app
+
+    var body: some View {
+        @Bindable var app = app
+        Form {
+            Section {
+                Toggle("Skriv i TikTok-bioen", isOn: $app.s.useTikTok)
+            } footer: {
+                Text("Bio ændrer bioen på samme måde som dig på tiktok.com (Rediger profil → Gem) i en usynlig browser. TikTok-bioen må højst være 80 tegn. Bio skal være åben, mens den sender: brug \"send når de stopper med at skrive\" frem for låsning.")
+            }
+            Section {
+                if app.ttLoggedIn {
+                    LabeledContent("Konto", value: app.s.tiktokUser.isEmpty ? "Logget ind" : "@\(app.s.tiktokUser)")
+                    Button("Test forbindelse") { Task { await app.ttRefresh(quiet: false) } }
+                    Button("Log ud", role: .destructive) { Task { await app.ttLogout() } }
+                } else {
+                    Button("Log ind på TikTok") {
+                        app.settingsOpen = false
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { app.ttLoginOpen = true }
+                    }
+                }
+                TextField("Brugernavn (findes selv)", text: $app.s.tiktokUser)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+            } header: { Text("Konto") }
+            Section {
+                Text(app.ttCurrentBio.isEmpty ? "–" : app.ttCurrentBio).foregroundStyle(.secondary)
+            } header: { Text("Bio på TikTok nu") }
+            Section {
+                TextEditor(text: $app.s.tiktokDefaultBio).frame(minHeight: 70)
+                Button("Brug bioen fra TikTok nu") { app.s.tiktokDefaultBio = app.ttCurrentBio }
+                    .disabled(app.ttCurrentBio.isEmpty)
+            } header: { Text("Standard-bio (TikTok)") } footer: {
+                Text("Sættes tilbage ved Nulstil.")
+            }
+        }
+        .navigationTitle("TikTok")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+// MARK: Google
+
+struct GoogleSettings: View {
+    @Environment(AppState.self) private var app
+
+    var body: some View {
+        @Bindable var app = app
+        Form {
+            Section {
+                Button {
+                    app.settingsOpen = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { app.googleOpen = true }
+                } label: {
+                    Label("Åbn Google", systemImage: "play.fill").bold()
+                }
+            } footer: {
+                Text("Googles forside i en falsk Safari. Tilskueren søger, Bio afslører, og siden går videre til den ægte Google-søgning. Tilbage til Bio: 5 hurtige tryk øverst til højre, eller hold øverst til venstre i 1 sek.")
+            }
+            Section {
+                Picker("Skriv i feltet", selection: $app.s.googleField) {
+                    ForEach(fieldChoices, id: \.self) { f in Text("{\(f)}").tag(f) }
+                }
+                Toggle("Send også når de stopper med at skrive", isOn: $app.s.googleIdle)
+                Toggle("Send når telefonen låses", isOn: $app.s.noteOnLock)
+            } header: { Text("Input") } footer: {
+                Text("Pausen er den samme som i Noter (\(Int(app.s.noteIdleSec)) sek.). Søg sender altid med det samme.")
+            }
+        }
+        .navigationTitle("Google")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var fieldChoices: [String] {
+        var f = app.s.allFields
+        if !f.contains(app.s.googleField) { f.append(app.s.googleField) }
         return f
     }
 }
