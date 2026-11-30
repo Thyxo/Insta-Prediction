@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(AppState.self) private var app
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmReset = false
 
     var body: some View {
         @Bindable var app = app
@@ -30,11 +31,24 @@ struct SettingsView: View {
 
                 Section {
                     link("Log", "list.bullet.rectangle", .gray) { LogView() }
+                }
+
+                Section {
+                    Button(role: .destructive) { confirmReset = true } label: {
+                        Label { Text("Tilbage til standard") } icon: { SettingsIcon(symbol: "arrow.counterclockwise", color: .red) }
+                    }
                 } footer: {
-                    Text("Bio \(version)")
+                    Text("Alle indstillinger som fra start, også øve-tilstand. Skabeloner, standard-bioer, login, rum-kode og urskrift bevares.\n\nBio \(version)")
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
+            .confirmationDialog("Sæt alle indstillinger tilbage til standard?", isPresented: $confirmReset, titleVisibility: .visible) {
+                Button("Tilbage til standard", role: .destructive) {
+                    app.s = app.s.restoredToDefaults()
+                    app.add(.info, "Indstillinger sat tilbage til standard")
+                }
+                Button("Annuller", role: .cancel) { }
+            }
             .navigationTitle("Indstillinger")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

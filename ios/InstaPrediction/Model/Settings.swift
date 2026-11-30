@@ -70,6 +70,21 @@ struct Settings: Codable, Equatable {
 
     static let key = "insta.settings.v1"
 
+    /// Alle indstillinger tilbage til standard. Dine egne ting bevares: skabeloner, standard-bioer,
+    /// TikTok-brugernavn, rum-kode, relæ-kilder og valgt urskrift.
+    func restoredToDefaults() -> Settings {
+        var d = Settings()
+        d.templates = templates
+        d.activeTemplate = activeTemplate
+        d.defaultBio = defaultBio
+        d.tiktokDefaultBio = tiktokDefaultBio
+        d.tiktokUser = tiktokUser
+        d.room = room
+        d.sources = sources
+        d.lockFont = lockFont
+        return d
+    }
+
     static func load() -> Settings {
         let def = Settings()
         guard let data = UserDefaults.standard.data(forKey: key),

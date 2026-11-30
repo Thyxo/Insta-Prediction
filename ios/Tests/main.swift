@@ -112,5 +112,14 @@ do {
     check(FakeNotes.filter(FakeNotes.seed(now: now), "mælk").count == 2, "noter: søg")
 }
 
+// 9. Tilbage til standard
+do {
+    var x = Settings()
+    x.defaultBio = "Min bio"; x.room = "magi"; x.practice = false; x.noteIdleSec = 10; x.lockDelay = 30; x.useTikTok = true
+    let r = x.restoredToDefaults()
+    check(r.defaultBio == "Min bio" && r.room == "magi", "standard: egne ting bevares")
+    check(r.practice && r.noteIdleSec == 3 && r.lockDelay == 2 && !r.useTikTok, "standard: indstillinger nulstilles (øve til)")
+}
+
 print(failures == 0 ? "ALLE TESTS OK" : "\(failures) FEJL")
 exit(failures == 0 ? 0 : 1)
