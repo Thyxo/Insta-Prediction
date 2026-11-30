@@ -31,7 +31,8 @@ Insta Prediction: native iOS-app (Swift/SwiftUI, XcodeGen, ingen .xcodeproj i gi
 ## Fake Google (input)
 - `Views/GoogleView.swift`: den **ægte google.com** i en WKWebView (egen vedvarende `WKWebsiteDataStore(forIdentifier:)`, Safari 26 user agent, mørk), så siden er 1:1. Ejeren ville have 1:1, og en kopi (Thyxo/FakeGoogle) så forkert ud.
 - Bio lytter: user script sender `input` på `[name=q]` → `AppState.googleTyped` (pause), og URL `google.*/search?q=` (KVO) eller submit → `googleCaptured` (med det samme; samme søgning sendes ikke igen ved tilbage). Felt `googleField`. Låsning sender `googleQuery`.
-- Safari efterlignet: bundlinje (48 pt glas: tilbage · adresse/søgning · ⋯, 34 pt fra kant), lille "google.com"-pille over tastaturet, "Åbn i appen Google"-banner (injiceret på forsiden, `googleBanner`).
+- Safari efterlignet: bundlinje (48 pt glas: tilbage · adresse/søgning · ⋯, 34 pt fra kant), lille "google.com"-pille over tastaturet, "Åbn i appen Google"-banner (`SmartBanner`, native over siden kun på forsiden, så siden bliver kortere; `googleBanner`). Indsæt aldrig noget i Googles DOM (gjorde siden højere og ødelagde layoutet).
+- Ingen hoppen: `alwaysBounceVertical = false`, ingen content inset; `bounces` og bund-inset slås kun til, når siden er højere end skærmen (KVO på contentSize). Ejeren vil ikke kunne rulle forsiden.
 - `SecretExitZones` (5 tryk øverst til højre / hold øverst til venstre).
 
 ## TikTok

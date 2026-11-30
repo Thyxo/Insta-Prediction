@@ -13,8 +13,11 @@ struct GoogleView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             Color(red: 0.125, green: 0.129, blue: 0.141).ignoresSafeArea()
-            BrowserWebView(model: model, app: app)
-                .ignoresSafeArea()
+            VStack(spacing: 0) {
+                if app.s.googleBanner && model.isHome { SmartBanner() }
+                BrowserWebView(model: model, app: app)
+                    .ignoresSafeArea(edges: .bottom)
+            }
             if model.keyboard > 0 {
                 keyboardPill
                     .padding(.bottom, model.keyboard + 9)
@@ -114,6 +117,7 @@ final class BrowserModel {
     @ObservationIgnored weak var web: WKWebView?
     var host = "google.com"
     var query = ""
+    var isHome = true
     var canBack = false
     var loading = false
     var keyboard: CGFloat = 0
@@ -141,35 +145,6 @@ enum GoogleBrowser {
     })();
     """
 
-    /// Safaris "Åbn i appen Google"-banner øverst på forsiden (som når Google-appen er installeret)
-    static func bannerJS() -> String {
-        let icon = (UIImage(named: "google-app-icon.png") ?? Bundle.main.url(forResource: "google-app-icon", withExtension: "png")
-            .flatMap { UIImage(contentsOfFile: $0.path) })?.pngData()?.base64EncodedString() ?? ""
-        return """
-        (() => {
-          if (location.pathname !== '/' || document.getElementById('__bioBanner')) return;
-          const add = () => {
-            if (!document.body || document.getElementById('__bioBanner')) return;
-            const st = document.createElement('style');
-            st.textContent = `#__bioBanner{display:flex;align-items:center;gap:10px;height:56px;padding:0 16px;
-              font:-apple-system-body;font-family:-apple-system,system-ui;background:#202124;color:#fff;
-              border-bottom:.5px solid rgba(255,255,255,.14);box-sizing:border-box;position:relative;z-index:9}
-              #__bioBanner img{width:29px;height:29px;border-radius:7px}
-              #__bioBanner .t{flex:1;line-height:1.15}#__bioBanner b{display:block;font-size:15px;font-weight:600}
-              #__bioBanner span{font-size:13px;color:#a1a1a6}
-              #__bioBanner a{background:#2c8cff;color:#fff;font-size:14px;font-weight:700;border-radius:15px;
-              padding:6px 14px;text-decoration:none;letter-spacing:.3px}
-              @media (prefers-color-scheme: light){#__bioBanner{background:#f6f6f6;color:#000;border-bottom-color:rgba(0,0,0,.12)}}`;
-            document.head.appendChild(st);
-            const b = document.createElement('div');
-            b.id = '__bioBanner';
-            b.innerHTML = '<img src="data:image/png;base64,\(icon)"><div class="t"><b>Google</b><span>Åbn i appen Google</span></div><a>ÅBN</a>';
-            document.body.insertBefore(b, document.body.firstChild);
-          };
-          if (document.body) add(); else document.addEventListener('DOMContentLoaded', add);
-        })();
-        """
-    }
 }
 
 private struct BrowserWebView: UIViewRepresentable {
@@ -184,16 +159,15 @@ private struct BrowserWebView: UIViewRepresentable {
         let ucc = cfg.userContentController
         ucc.add(context.coordinator, name: "bio")
         ucc.addUserScript(WKUserScript(source: GoogleBrowser.listenJS, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        if app.s.googleBanner {
-            ucc.addUserScript(WKUserScript(source: GoogleBrowser.bannerJS(), injectionTime: .atDocumentEnd, forMainFrameOnly: true))
-        }
         cfg.allowsInlineMediaPlayback = true
         let wv = WKWebView(frame: .zero, configuration: cfg)
         wv.customUserAgent = GoogleBrowser.userAgent
         wv.allowsBackForwardNavigationGestures = true
         wv.overrideUserInterfaceStyle = .dark
-        wv.scrollView.contentInset.bottom = 70
-        wv.scrollView.verticalScrollIndicatorInsets.bottom = 70
+        // Som Safari: siden går helt ned bag bundlinjen, og en side der passer til skærmen kan ikke rulles/hoppe
+        wv.scrollView.alwaysBounceVertical = false
+        wv.scrollView.alwaysBounceHorizontal = false
+        wv.scrollView.contentInsetAdjustmentBehavior = .never
         model.web = wv
         context.coordinator.observe(wv)
         wv.load(URLRequest(url: GoogleBrowser.home))
@@ -223,6 +197,13 @@ private struct BrowserWebView: UIViewRepresentable {
                 wv.observe(\.url, options: [.initial, .new]) { [weak self] w, _ in
                     DispatchQueue.main.async { self?.urlChanged(w.url) }
                 },
+                wv.scrollView.observe(\.contentSize, options: [.new]) { sv, _ in
+                    DispatchQueue.main.async {
+                        let scrollable = sv.contentSize.height > sv.bounds.height + 1
+                        sv.bounces = scrollable
+                        sv.contentInset.bottom = scrollable ? 70 : 0   // lange sider kan rulles fri af bundlinjen
+                    }
+                },
                 wv.observe(\.canGoBack, options: [.initial, .new]) { [weak self] w, _ in
                     DispatchQueue.main.async { self?.model.canBack = w.canGoBack }
                 },
@@ -237,6 +218,7 @@ private struct BrowserWebView: UIViewRepresentable {
             guard let url else { return }
             let host = url.host ?? ""
             model.host = host.hasPrefix("www.") ? String(host.dropFirst(4)) : (host.isEmpty ? "google.com" : host)
+            model.isHome = host.contains("google.") && (url.path.isEmpty || url.path == "/" || url.path == "/webhp")
             let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "q" }?.value ?? ""
             if host.contains("google."), url.path == "/search", !q.isEmpty {
                 model.query = q
@@ -255,6 +237,38 @@ private struct BrowserWebView: UIViewRepresentable {
                 if kind == "search" { app.googleCaptured(q, why: "søgning") } else { app.googleTyped(q) }
             }
         }
+    }
+}
+
+/// Safaris "Åbn i appen Google"-banner (vises af Safari, når Google-appen er installeret). Ligger over siden,
+/// så siden bliver kortere og ikke kan rulles, præcis som i Safari.
+private struct SmartBanner: View {
+    var body: some View {
+        HStack(spacing: 10) {
+            Group {
+                if let img = UIImage(named: "google-app-icon.png") ?? UIImage(named: "google-app-icon") {
+                    Image(uiImage: img).resizable()
+                } else {
+                    Color.white
+                }
+            }
+            .frame(width: 29, height: 29)
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Google").font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                Text("Åbn i appen Google").font(.system(size: 13)).foregroundStyle(Color(white: 0.64))
+            }
+            Spacer()
+            Text("ÅBN")
+                .font(.system(size: 14, weight: .bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .frame(height: 30)
+                .background(Capsule().fill(Color(red: 0.17, green: 0.55, blue: 1.0)))
+        }
+        .padding(.horizontal, 16)
+        .frame(height: 56)
+        .overlay(alignment: .bottom) { Rectangle().fill(Color.white.opacity(0.14)).frame(height: 0.5) }
     }
 }
 
