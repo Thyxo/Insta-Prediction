@@ -39,6 +39,9 @@ Insta Prediction: native iOS-app (Swift/SwiftUI, XcodeGen, ingen .xcodeproj i gi
 - `App/TikTok.swift`: ingen API og web-kald skal signeres af TikToks JS, så Bio styrer siden: usynlig WKWebView (computer-UA, samme cookies som `TikTokLoginSheet`), åbner `tiktok.com/@bruger`, klikker `[data-e2e=edit-profile-entrance]` / "Rediger profil", sætter textarea via native setter + input-event, klikker `[data-e2e=edit-profile-save]` / "Gem". Læser bio/brugernavn fra `__UNIVERSAL_DATA_FOR_REHYDRATION__`. Fejl nævner trinnet. Kræver at appen er åben (JS sover når låst). Bio maks 80 tegn.
 - `AppState.write(ig:tiktok:)` skriver til de platforme, der er slået til (`useInstagram`, `useTikTok`). Cookies gemmes også i `CookieVault(as: "tiktok")`.
 
+## Vej ud (alle inputs)
+- `App/CornerExit.swift`: tap-genkender på hele vinduet (stjæler ikke trykket). 5 hurtige tryk inden for 110 × 120 pt øverst til højre, mens låseskærm/Noter/Google er åben → tilbage til Bio. Virker oven på websider og knapper. `SecretExitZones` / låseskærmens zoner findes stadig.
+
 ## UI
 - Designsystem = iOS' egne komponenter, som ejerens app Mindtrace: `List`/`Form` i `.insetGrouped`, mørk, teal accent (`Theme.accent` i `Views/Theme.swift`), farvede ikon-firkanter (`SettingsIcon`), store pille-knapper (`PillButton`). Ingen egne baggrunde eller hjemmeside-agtige kort.
 - Hovedskærm `Views/HomeView.swift`: Konto, Forudsigelse (skabelon, felter, bio-preview, Afslør/Nulstil), Input (låseskærm). Alt andet i Indstillinger.

@@ -96,6 +96,8 @@ Bruger du **Noter+**, virker det også via relæet (felt `force.name`).
 - TikTok-bioen må højst være 80 tegn.
 - Virker det ikke, står der i loggen, hvilket trin der fejlede (fx *knappen "Rediger profil"*). Send mig linjen.
 
+**Tilbage til Bio fra låseskærm, Noter og Google:** 5 hurtige tryk i øverste højre hjørne. Det virker også oven på Googles side og Noters knapper (et enkelt tryk virker som normalt).
+
 ## 6. Låseskærm: genveje
 | Hvad | Sådan |
 |---|---|

@@ -13,7 +13,14 @@ struct InstaPredictionApp: App {
                 .preferredColorScheme(.dark)
                 .tint(Theme.accent)
                 .task { await app.start() }
-                .onChange(of: phase) { _, p in app.phase(p) }
+                .onAppear {
+                    // vinduet findes først lige efter første visning
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { CornerExit.shared.install(app) }
+                }
+                .onChange(of: phase) { _, p in
+                    app.phase(p)
+                    if p == .active { CornerExit.shared.install(app) }
+                }
         }
     }
 }
