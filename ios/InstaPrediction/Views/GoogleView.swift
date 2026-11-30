@@ -141,6 +141,21 @@ enum GoogleBrowser {
       if (window.__bio) return; window.__bio = 1;
       const post = (t, q) => { try { webkit.messageHandlers.bio.postMessage({ t, q }); } catch (e) {} };
       document.addEventListener('input', (e) => { const el = e.target; if (el && el.name === 'q') post('live', el.value || ''); }, true);
+      // Logget ud er "Log ind"-knappen bred, så Google bryder "BILLEDER" ned under "ALLE". Hold fanerne på én linje.
+      const fixTabs = () => {
+        const els = [...document.querySelectorAll('a, span, div')].filter(e => e.children.length === 0);
+        const a = els.find(e => /^(ALLE|ALL)$/.test((e.textContent || '').trim()));
+        const b = els.find(e => /^(BILLEDER|IMAGES)$/.test((e.textContent || '').trim()));
+        if (!a || !b) return;
+        let p = a.parentElement;
+        while (p && !p.contains(b)) p = p.parentElement;
+        if (!p) return;
+        for (let n = a; n && n !== p.parentElement; n = n.parentElement) { n.style.whiteSpace = 'nowrap'; }
+        for (let n = b; n && n !== p.parentElement; n = n.parentElement) { n.style.whiteSpace = 'nowrap'; }
+        p.style.display = 'flex'; p.style.flexWrap = 'nowrap'; p.style.alignItems = 'center';
+        [...p.children].forEach(c => { c.style.flexShrink = '0'; });
+      };
+      fixTabs(); setTimeout(fixTabs, 300); setTimeout(fixTabs, 1200);
       document.addEventListener('submit', (e) => { const el = e.target && e.target.querySelector && e.target.querySelector('[name=q]'); if (el && el.value.trim()) post('search', el.value); }, true);
     })();
     """
