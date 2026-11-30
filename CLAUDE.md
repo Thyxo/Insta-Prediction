@@ -29,8 +29,10 @@ Insta Prediction: native iOS-app (Swift/SwiftUI, XcodeGen, ingen .xcodeproj i gi
 - Appen er dansk lokaliseret (`da.lproj`, `CFBundleLocalizations`), så systemtekster (Søg, Kopiér, Del, tastaturforslag) er danske.
 
 ## Fake Google (input)
-- `Views/GoogleView.swift`: `Google/google.html` (fra Thyxo/FakeGoogle, relæ fjernet) i en WKWebView med Safari iOS 26-bundlinje. Siden sender `{t: live|search, q}` via `webkit.messageHandlers.bio` → `AppState.googleTyped` (pause, `noteIdleSec`) / `googleCaptured` (Søg = med det samme) → feltet `googleField`. Derefter ægte google.com/search. Låsning sender `googleQuery`.
-- `SecretExitZones` (5 tryk øverst til højre / hold øverst til venstre) bruges også her.
+- `Views/GoogleView.swift`: den **ægte google.com** i en WKWebView (egen vedvarende `WKWebsiteDataStore(forIdentifier:)`, Safari 26 user agent, mørk), så siden er 1:1. Ejeren ville have 1:1, og en kopi (Thyxo/FakeGoogle) så forkert ud.
+- Bio lytter: user script sender `input` på `[name=q]` → `AppState.googleTyped` (pause), og URL `google.*/search?q=` (KVO) eller submit → `googleCaptured` (med det samme; samme søgning sendes ikke igen ved tilbage). Felt `googleField`. Låsning sender `googleQuery`.
+- Safari efterlignet: bundlinje (48 pt glas: tilbage · adresse/søgning · ⋯, 34 pt fra kant), lille "google.com"-pille over tastaturet, "Åbn i appen Google"-banner (injiceret på forsiden, `googleBanner`).
+- `SecretExitZones` (5 tryk øverst til højre / hold øverst til venstre).
 
 ## TikTok
 - `App/TikTok.swift`: ingen API og web-kald skal signeres af TikToks JS, så Bio styrer siden: usynlig WKWebView (computer-UA, samme cookies som `TikTokLoginSheet`), åbner `tiktok.com/@bruger`, klikker `[data-e2e=edit-profile-entrance]` / "Rediger profil", sætter textarea via native setter + input-event, klikker `[data-e2e=edit-profile-save]` / "Gem". Læser bio/brugernavn fra `__UNIVERSAL_DATA_FOR_REHYDRATION__`. Fejl nævner trinnet. Kræver at appen er åben (JS sover når låst). Bio maks 80 tegn.

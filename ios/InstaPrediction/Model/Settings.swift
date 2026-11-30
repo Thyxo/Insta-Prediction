@@ -54,6 +54,7 @@ struct Settings: Codable, Equatable {
     // Fake Google (input): søgningen i Bios egen browser
     var googleField = "ord"          // feltet søgningen skrives i
     var googleIdle = true            // send også, når de stopper med at skrive (noteIdleSec)
+    var googleBanner = true          // Safaris "Åbn i appen Google"-banner på forsiden
 
     // Noter (input): tilskueren skriver i en falsk Noter-app
     var noteField = "ord"            // feltet teksten skrives i

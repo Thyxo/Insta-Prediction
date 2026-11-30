@@ -259,7 +259,15 @@ struct GoogleSettings: View {
                     Label("Åbn Google", systemImage: "play.fill").bold()
                 }
             } footer: {
-                Text("Googles forside i en falsk Safari. Tilskueren søger, Bio afslører, og siden går videre til den ægte Google-søgning. Tilbage til Bio: 5 hurtige tryk øverst til højre, eller hold øverst til venstre i 1 sek.")
+                Text("Den ægte google.com i en falsk Safari. Tilskueren søger, Bio afslører. Tilbage til Bio: 5 hurtige tryk øverst til højre, eller hold øverst til venstre i 1 sek.")
+            }
+            Section {
+                Toggle("Banner \"Åbn i appen Google\"", isOn: $app.s.googleBanner)
+                Button("Ryd Google-data (historik og login)", role: .destructive) {
+                    Task { await GoogleBrowser.clear(); app.add(.info, "Google-data ryddet") }
+                }
+            } header: { Text("Safari") } footer: {
+                Text("Banneret viser Safari selv, når Google-appen er installeret. Log gerne ind på Google i Bios browser én gang (Log ind øverst til højre), så avatar, historik og mørkt tema er dine. Ryd data efter et show, så tilskuerens søgning ikke står i historikken.")
             }
             Section {
                 Picker("Skriv i feltet", selection: $app.s.googleField) {

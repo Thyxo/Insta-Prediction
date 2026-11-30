@@ -84,7 +84,7 @@ Bruger du **Noter+**, virker det også via relæet (felt `force.name`).
 ## 5b. Rutine: Fake Google
 **Opsætning:** ⚙︎ → **Google** → feltet `{ord}`. Skabelon **Ord**.
 
-1. Tryk **Google** i Bio. Telefonen viser Googles forside i Safari (glas-bundlinje med google.com).
+1. Tryk **Google** i Bio. Telefonen viser den ægte google.com i en falsk Safari (glas-bundlinje, "Åbn i appen Google"-banner). Log evt. ind på Google i den én gang, så din avatar og dit mørke tema er der.
 2. *"Google lige et ord, du tænker på."* Tilskueren trykker på feltet ("Spørg Google"), skriver og trykker Søg (eller vælger et forslag).
 3. Bio sender med det samme, og siden går videre til den ægte Google-søgning. Pause i skrivningen og låsning sender også.
 4. Ud: 5 hurtige tryk øverst til højre eller hold øverst til venstre.
