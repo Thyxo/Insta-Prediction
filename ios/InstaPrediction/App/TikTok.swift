@@ -153,8 +153,19 @@ final class TikTok: NSObject, WKNavigationDelegate {
         try await open(URL(string: "https://www.tiktok.com/foryou")!)
         let r = try await run(Self.readJS)
         let me = r["me"] as? String ?? ""
-        guard !me.isEmpty else { throw TTError.noUser }
-        return me
+        if !me.isEmpty { return me }
+        // Reserve: tiktok.com/profile sender dig videre til din egen side (/@brugernavn)
+        try await open(URL(string: "https://www.tiktok.com/profile")!)
+        for _ in 0..<20 {
+            if let path = web?.url?.path, path.hasPrefix("/@") {
+                let name = String(path.dropFirst(2)).split(separator: "/").first.map(String.init) ?? ""
+                if !name.isEmpty { return name }
+            }
+            try? await Task.sleep(nanoseconds: 300_000_000)
+        }
+        let r2 = try await run(Self.readJS)
+        if let u = r2["user"] as? String, !u.isEmpty { return u }
+        throw TTError.noUser
     }
 
     /// Bioen på din profil lige nu

@@ -39,6 +39,8 @@ final class Instagram {
     static let userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1"
     /// instagram.com's egen web-app-id (sendes af hjemmesiden i alle API-kald)
     static let appID = "936619743392459"
+    /// Instagram sender en "claim" tilbage, som web-appen sender med i næste kald
+    static var wwwClaim = "0"
     static let base = URL(string: "https://www.instagram.com")!
     static let loginURL = URL(string: "https://www.instagram.com/accounts/login/")!
 
@@ -95,15 +97,57 @@ final class Instagram {
 
     // MARK: Kald
 
+    /// Profilen. Instagram ændrer jævnligt sine svar, så vi prøver flere kilder og tager den første med brugernavn.
     func profile() async throws -> IGProfile {
-        let obj = try await send("/api/v1/accounts/edit/web_form_data/")
-        guard let f = obj["form_data"] as? [String: Any] else { throw IGError.unexpected("Svar uden form_data") }
-        return IGProfile(username: f["username"] as? String ?? "", biography: f["biography"] as? String ?? "", form: f)
+        var errors: [String] = []
+        var form: [String: Any] = [:]
+        // 1) Profil-formularen (har alle felter til web-redigering)
+        do {
+            let obj = try await send("/api/v1/accounts/edit/web_form_data/")
+            form = obj["form_data"] as? [String: Any] ?? [:]
+            if let u = form["username"] as? String, !u.isEmpty {
+                return IGProfile(username: u, biography: form["biography"] as? String ?? "", form: form)
+            }
+            errors.append("form_data uden brugernavn")
+        } catch IGError.notLoggedIn {
+            throw IGError.notLoggedIn
+        } catch { errors.append("form: \(error.localizedDescription)") }
+        // 2) Den aktuelle bruger
+        do {
+            let obj = try await send("/api/v1/accounts/current_user/?edit=true")
+            if let u = obj["user"] as? [String: Any], let name = u["username"] as? String, !name.isEmpty {
+                var f = form
+                for (k, v) in u where f[k] == nil { f[k] = v }
+                f["username"] = name
+                return IGProfile(username: name, biography: u["biography"] as? String ?? "", form: f)
+            }
+            errors.append("current_user uden brugernavn")
+        } catch IGError.notLoggedIn {
+            throw IGError.notLoggedIn
+        } catch { errors.append("current_user: \(error.localizedDescription)") }
+        // 3) Bruger-id fra cookien ds_user_id
+        if let id = await cookies().first(where: { $0.name == "ds_user_id" })?.value, !id.isEmpty {
+            do {
+                let obj = try await send("/api/v1/users/\(id)/info/")
+                if let u = obj["user"] as? [String: Any], let name = u["username"] as? String, !name.isEmpty {
+                    var f = form
+                    f["username"] = name
+                    if f["first_name"] == nil { f["first_name"] = u["full_name"] as? String ?? "" }
+                    if f["external_url"] == nil { f["external_url"] = u["external_url"] as? String ?? "" }
+                    return IGProfile(username: name, biography: u["biography"] as? String ?? "", form: f)
+                }
+                errors.append("info uden brugernavn")
+            } catch { errors.append("info: \(error.localizedDescription)") }
+        } else {
+            errors.append("ingen ds_user_id-cookie")
+        }
+        throw IGError.unexpected("Kunne ikke læse dit brugernavn (" + errors.joined(separator: "; ") + "). Log ud og ind igen under ⚙︎ → Instagram.")
     }
 
     /// Skriv bio. method: "bio" (kun bio-feltet), "web" (hele profil-formularen) eller "auto" (bio, så web).
     /// Returnerer den metode, der virkede.
     func setBio(_ text: String, method: String) async throws -> String {
+        var first: Error?
         if method != "web" {
             do {
                 _ = try await send("/api/v1/accounts/set_biography/", form: [("raw_text", text)])
@@ -114,23 +158,31 @@ final class Instagram {
                 throw IGError.tooFast
             } catch {
                 if method == "bio" { throw error }
+                first = error
             }
         }
-        // Web-formularen kræver alle felter. Vi sender præcis det, Instagram selv har udfyldt.
-        let p = try await profile()
-        guard !p.username.isEmpty else { throw IGError.unexpected("Brugernavn mangler i profilen. Stopper for ikke at ødelægge noget.") }
-        func str(_ k: String) -> String { (p.form[k] as? String) ?? "" }
-        var fields: [(String, String)] = [
-            ("biography", text),
-            ("username", p.username),
-            ("first_name", str("first_name")),
-            ("email", str("email")),
-            ("phone_number", str("phone_number")),
-            ("external_url", str("external_url")),
-        ]
-        if (p.form["chaining_enabled"] as? Bool) ?? true { fields.append(("chaining_enabled", "on")) }
-        _ = try await send("/api/v1/web/accounts/edit/", form: fields)
-        return "web"
+        do {
+            // Web-formularen kræver alle felter. Vi sender præcis det, Instagram selv har udfyldt.
+            let p = try await profile()
+            func str(_ k: String) -> String { (p.form[k] as? String) ?? "" }
+            var fields: [(String, String)] = [
+                ("biography", text),
+                ("username", p.username),
+                ("first_name", str("first_name")),
+                ("email", str("email")),
+                ("phone_number", str("phone_number")),
+                ("external_url", str("external_url")),
+            ]
+            if (p.form["chaining_enabled"] as? Bool) ?? true { fields.append(("chaining_enabled", "on")) }
+            _ = try await send("/api/v1/web/accounts/edit/", form: fields)
+            return "web"
+        } catch IGError.notLoggedIn {
+            throw IGError.notLoggedIn
+        } catch {
+            // Vis begge fejl, så den rigtige årsag ikke skjules
+            if let first { throw IGError.unexpected("bio: \(first.localizedDescription) · web: \(error.localizedDescription)") }
+            throw error
+        }
     }
 
     // MARK: HTTP
@@ -148,6 +200,8 @@ final class Instagram {
         req.setValue("https://www.instagram.com/accounts/edit/", forHTTPHeaderField: "Referer")
         req.setValue("https://www.instagram.com", forHTTPHeaderField: "Origin")
         req.setValue("*/*", forHTTPHeaderField: "Accept")
+        req.setValue("129477", forHTTPHeaderField: "X-ASBD-ID")
+        req.setValue(Self.wwwClaim, forHTTPHeaderField: "X-IG-WWW-Claim")
         req.setValue("da-DK,da;q=0.9,en;q=0.8", forHTTPHeaderField: "Accept-Language")
         if let csrf = cs.first(where: { $0.name == "csrftoken" })?.value {
             req.setValue(csrf, forHTTPHeaderField: "X-CSRFToken")
@@ -162,6 +216,7 @@ final class Instagram {
         let http = resp as? HTTPURLResponse
         await keepCookies(from: http, url: url)
 
+        if let claim = http?.value(forHTTPHeaderField: "x-ig-set-www-claim"), !claim.isEmpty { Self.wwwClaim = claim }
         let code = http?.statusCode ?? 0
         let snippet = String(decoding: data.prefix(240), as: UTF8.self)
         let obj = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
