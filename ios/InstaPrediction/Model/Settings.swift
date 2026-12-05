@@ -18,6 +18,7 @@ struct Settings: Codable, Equatable {
     var autoReveal = false           // afslør selv, når alle felter er udfyldt
     var minGap = 15.0                // sek. mellem to bio-ændringer
     var autoResetMin = 0             // nulstil bio efter N min (0 = fra)
+    var igUser = ""                  // dit Instagram-brugernavn (huskes; Instagram sender det ikke altid)
     var defaultBio = ""              // din normale bio
     var practice = true              // øve-tilstand: skriver ikke til Instagram
     var method = "auto"              // auto | bio | web

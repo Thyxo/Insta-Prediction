@@ -181,8 +181,10 @@ final class AppState {
 
     func refreshProfile(quiet: Bool = false) async {
         do {
+            ig.knownUser = s.igUser
             let p = try await ig.profile()
             username = p.username
+            if s.igUser != p.username { s.igUser = p.username }
             currentBio = p.biography
             if s.defaultBio.isEmpty && !p.biography.isEmpty {
                 s.defaultBio = p.biography
@@ -561,6 +563,7 @@ final class AppState {
 
         if let text = igText {
             do {
+                ig.knownUser = s.igUser
                 let method = try await ig.setBio(text, method: s.method)
                 var confirmed = false
                 if let p = try? await ig.profile() {

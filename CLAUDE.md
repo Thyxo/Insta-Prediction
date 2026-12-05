@@ -57,8 +57,9 @@ Insta Prediction: native iOS-app (Swift/SwiftUI, XcodeGen, ingen .xcodeproj i gi
 ## Nemme at ødelægge
 - **Ingen officiel API kan skrive bio.** Endpoints er uofficielle og kan ændre sig:
   - læs: `GET /api/v1/accounts/edit/web_form_data/`
-  - skriv A: `POST /api/v1/accounts/set_biography/` (`raw_text`), rører kun bioen
-  - skriv B: `POST /api/v1/web/accounts/edit/` (hele formularen). Send altid alle felter fra `web_form_data`, ellers kan navn/link blive tømt. Stop hvis `username` mangler.
+  - skriv (først): `POST /api/v1/web/accounts/edit/` (hele formularen). Send altid alle felter fra `web_form_data`, ellers kan navn/link blive tømt. Stop hvis `username` mangler.
+  - skriv (reserve): `POST /api/v1/accounts/set_biography/` (`raw_text`). Er et app-endpoint: afviser nu web-sessioner med "useragent mismatch" (dec. 2026).
+  - `web_form_data` sender ikke altid `username` længere. Brugernavnet huskes i `Settings.igUser` (`Instagram.knownUser`), reserve: regex i HTML fra `/accounts/edit/`. Brug ikke app-endpoints (`current_user`, `users/{id}/info`): de gav "spam"/429. Bio læses evt. via `/api/v1/users/web_profile_info/?username=`.
   - Headers: `X-IG-App-ID: 936619743392459`, `X-CSRFToken` (cookie `csrftoken`), `X-Requested-With`, `Referer`.
 - **Login huskes af Bio selv:** `CookieVault` gemmer Instagram-cookies i Application Support (fil-beskyttelse untilFirstUserAuthentication) og lægger dem tilbage i WebKit, hvis WebKit har glemt dem (sker i LiveContainer). Log ud sletter filen.
 - **Samme user agent** i login-vinduet og i kaldene (`Instagram.userAgent`).

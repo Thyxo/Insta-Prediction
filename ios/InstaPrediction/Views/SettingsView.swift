@@ -87,6 +87,8 @@ struct InstagramSettings: View {
             Section {
                 if app.loggedIn {
                     LabeledContent("Konto", value: app.username.isEmpty ? "Logget ind" : "@\(app.username)")
+                    TextField("Brugernavn, fx danieltryller", text: $app.s.igUser)
+                        .textInputAutocapitalization(.never).autocorrectionDisabled()
                     Button("Test forbindelse") { Task { await app.refreshProfile() } }
                     Button("Åbn profil i Instagram") { app.openProfile() }
                     Button("Log ud", role: .destructive) { Task { await app.logout() } }
@@ -112,9 +114,9 @@ struct InstagramSettings: View {
 
             Section("Avanceret") {
                 Picker("Metode", selection: $app.s.method) {
-                    Text("Auto").tag("auto")
-                    Text("Kun bio").tag("bio")
+                    Text("Auto (anbefalet)").tag("auto")
                     Text("Profil-formular").tag("web")
+                    Text("Kun bio (app-kald)").tag("bio")
                 }
                 Stepper("Mindst \(Int(app.s.minGap)) sek. mellem ændringer", value: $app.s.minGap, in: 5...120, step: 5)
             }

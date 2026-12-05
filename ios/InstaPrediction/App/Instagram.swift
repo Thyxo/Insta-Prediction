@@ -97,92 +97,91 @@ final class Instagram {
 
     // MARK: Kald
 
-    /// Profilen. Instagram ændrer jævnligt sine svar, så vi prøver flere kilder og tager den første med brugernavn.
+    /// Dit brugernavn, som Bio husker (sættes af AppState fra indstillingerne). Instagram sender det ikke
+    /// altid med i profil-formularen længere.
+    var knownUser = ""
+
+    /// Profilen via web-kald (de samme som instagram.com/accounts/edit). Kun web-endpoints: app-endpoints
+    /// (set_biography, current_user, users/info) afviser nu web-sessioner ("useragent mismatch"/spam).
     func profile() async throws -> IGProfile {
-        var errors: [String] = []
-        var form: [String: Any] = [:]
-        // 1) Profil-formularen (har alle felter til web-redigering)
-        do {
-            let obj = try await send("/api/v1/accounts/edit/web_form_data/")
-            form = obj["form_data"] as? [String: Any] ?? [:]
-            if let u = form["username"] as? String, !u.isEmpty {
-                return IGProfile(username: u, biography: form["biography"] as? String ?? "", form: form)
-            }
-            errors.append("form_data uden brugernavn")
-        } catch IGError.notLoggedIn {
-            throw IGError.notLoggedIn
-        } catch { errors.append("form: \(error.localizedDescription)") }
-        // 2) Den aktuelle bruger
-        do {
-            let obj = try await send("/api/v1/accounts/current_user/?edit=true")
-            if let u = obj["user"] as? [String: Any], let name = u["username"] as? String, !name.isEmpty {
-                var f = form
-                for (k, v) in u where f[k] == nil { f[k] = v }
-                f["username"] = name
-                return IGProfile(username: name, biography: u["biography"] as? String ?? "", form: f)
-            }
-            errors.append("current_user uden brugernavn")
-        } catch IGError.notLoggedIn {
-            throw IGError.notLoggedIn
-        } catch { errors.append("current_user: \(error.localizedDescription)") }
-        // 3) Bruger-id fra cookien ds_user_id
-        if let id = await cookies().first(where: { $0.name == "ds_user_id" })?.value, !id.isEmpty {
-            do {
-                let obj = try await send("/api/v1/users/\(id)/info/")
-                if let u = obj["user"] as? [String: Any], let name = u["username"] as? String, !name.isEmpty {
-                    var f = form
-                    f["username"] = name
-                    if f["first_name"] == nil { f["first_name"] = u["full_name"] as? String ?? "" }
-                    if f["external_url"] == nil { f["external_url"] = u["external_url"] as? String ?? "" }
-                    return IGProfile(username: name, biography: u["biography"] as? String ?? "", form: f)
-                }
-                errors.append("info uden brugernavn")
-            } catch { errors.append("info: \(error.localizedDescription)") }
-        } else {
-            errors.append("ingen ds_user_id-cookie")
+        let obj = try await send("/api/v1/accounts/edit/web_form_data/")
+        var form = obj["form_data"] as? [String: Any] ?? [:]
+        var name = (form["username"] as? String) ?? ""
+        if name.isEmpty { name = knownUser.trimmingCharacters(in: CharacterSet(charactersIn: "@ ")) }
+        if name.isEmpty, let html = try? await page("/accounts/edit/"), let u = Self.match(#""username":"([A-Za-z0-9._]{1,30})""#, html) {
+            name = u
         }
-        throw IGError.unexpected("Kunne ikke læse dit brugernavn (" + errors.joined(separator: "; ") + "). Log ud og ind igen under ⚙︎ → Instagram.")
+        guard !name.isEmpty else {
+            let keys = form.keys.sorted().joined(separator: ", ")
+            throw IGError.unexpected("Kender ikke dit brugernavn. Skriv det under ⚙︎ → Instagram → Brugernavn. (felter: \(keys))")
+        }
+        form["username"] = name
+        var bio = form["biography"] as? String
+        if bio == nil, let info = try? await send("/api/v1/users/web_profile_info/?username=\(name)"),
+           let u = (info["data"] as? [String: Any])?["user"] as? [String: Any] {
+            bio = u["biography"] as? String
+            if form["first_name"] == nil { form["first_name"] = u["full_name"] as? String ?? "" }
+            if form["external_url"] == nil { form["external_url"] = u["external_url"] as? String ?? "" }
+        }
+        return IGProfile(username: name, biography: bio ?? "", form: form)
     }
 
-    /// Skriv bio. method: "bio" (kun bio-feltet), "web" (hele profil-formularen) eller "auto" (bio, så web).
-    /// Returnerer den metode, der virkede.
+    /// Skriv bio. "auto"/"web": profil-formularen (som instagram.com), og kun hvis den fejler, app-kaldet.
+    /// "bio": kun app-kaldet. Returnerer den metode, der virkede.
     func setBio(_ text: String, method: String) async throws -> String {
-        var first: Error?
-        if method != "web" {
+        var webError: Error?
+        if method != "bio" {
             do {
-                _ = try await send("/api/v1/accounts/set_biography/", form: [("raw_text", text)])
-                return "bio"
+                let p = try await profile()
+                func str(_ k: String) -> String { (p.form[k] as? String) ?? "" }
+                var fields: [(String, String)] = [
+                    ("biography", text),
+                    ("username", p.username),
+                    ("first_name", str("first_name")),
+                    ("email", str("email")),
+                    ("phone_number", str("phone_number")),
+                    ("external_url", str("external_url")),
+                ]
+                if (p.form["chaining_enabled"] as? Bool) ?? true { fields.append(("chaining_enabled", "on")) }
+                _ = try await send("/api/v1/web/accounts/edit/", form: fields)
+                return "web"
             } catch IGError.notLoggedIn {
                 throw IGError.notLoggedIn
             } catch IGError.tooFast {
                 throw IGError.tooFast
             } catch {
-                if method == "bio" { throw error }
-                first = error
+                if method == "web" { throw error }
+                webError = error
             }
         }
         do {
-            // Web-formularen kræver alle felter. Vi sender præcis det, Instagram selv har udfyldt.
-            let p = try await profile()
-            func str(_ k: String) -> String { (p.form[k] as? String) ?? "" }
-            var fields: [(String, String)] = [
-                ("biography", text),
-                ("username", p.username),
-                ("first_name", str("first_name")),
-                ("email", str("email")),
-                ("phone_number", str("phone_number")),
-                ("external_url", str("external_url")),
-            ]
-            if (p.form["chaining_enabled"] as? Bool) ?? true { fields.append(("chaining_enabled", "on")) }
-            _ = try await send("/api/v1/web/accounts/edit/", form: fields)
-            return "web"
+            _ = try await send("/api/v1/accounts/set_biography/", form: [("raw_text", text)])
+            return "bio"
         } catch IGError.notLoggedIn {
             throw IGError.notLoggedIn
         } catch {
-            // Vis begge fejl, så den rigtige årsag ikke skjules
-            if let first { throw IGError.unexpected("bio: \(first.localizedDescription) · web: \(error.localizedDescription)") }
+            if let webError { throw IGError.unexpected("web: \(webError.localizedDescription) · bio: \(error.localizedDescription)") }
             throw error
         }
+    }
+
+    /// Hent en almindelig side (HTML) med samme session
+    private func page(_ path: String) async throws -> String {
+        let cs = await cookies()
+        guard let url = URL(string: path, relativeTo: Self.base) else { throw IGError.unexpected("Ugyldig sti") }
+        var req = URLRequest(url: url)
+        req.setValue(cs.map { "\($0.name)=\($0.value)" }.joined(separator: "; "), forHTTPHeaderField: "Cookie")
+        req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        req.setValue("text/html", forHTTPHeaderField: "Accept")
+        let (data, _) = try await session.data(for: req)
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    static func match(_ pattern: String, _ text: String) -> String? {
+        guard let re = try? NSRegularExpression(pattern: pattern),
+              let m = re.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)), m.numberOfRanges > 1,
+              let r = Range(m.range(at: 1), in: text) else { return nil }
+        return String(text[r])
     }
 
     // MARK: HTTP
