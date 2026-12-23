@@ -20,7 +20,11 @@ struct GoogleView: View {
             }
             if model.keyboard > 0 {
                 keyboardPill
-                    .padding(.bottom, model.keyboard + 9)
+                    // Målt i ægte Safari: pillens bund flugter med tastaturets top (inkl. ˄ ˅ ✓-linjen).
+                    // Tastaturets højde er fra skærmens bund, så den sikre zone i bunden må ikke lægges oveni.
+                    .padding(.bottom, model.keyboard)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .ignoresSafeArea(edges: .bottom)
                     .transition(.opacity)
             } else {
                 bottomBar
@@ -104,10 +108,10 @@ struct GoogleView: View {
     /// Når tastaturet er fremme, bliver adresselinjen til en lille pille over Safaris ˄ ˅ ✓-linje
     private var keyboardPill: some View {
         Text(model.host)
-            .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(.white)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(Color(white: 0.957))
             .padding(.horizontal, 18)
-            .frame(height: 31)
+            .frame(height: 32)
             .safariGlass(Capsule())
     }
 }
