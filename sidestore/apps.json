@@ -20,6 +20,15 @@
       },
       "versions": [
         {
+          "version": "0.9.8",
+          "buildVersion": "25",
+          "date": "2026-12-23T13:09:14Z",
+          "localizedDescription": "Build 25",
+          "downloadURL": "https://github.com/Thyxo/Insta-Prediction/releases/download/v0.9.8-25/InstaPrediction.ipa",
+          "size": 578321,
+          "minOSVersion": "18.0"
+        },
+        {
           "version": "0.9.7",
           "buildVersion": "24",
           "date": "2026-12-05T18:50:29Z",
@@ -99,21 +108,12 @@
           "downloadURL": "https://github.com/Thyxo/Insta-Prediction/releases/download/v0.8.1-16/InstaPrediction.ipa",
           "size": 485002,
           "minOSVersion": "18.0"
-        },
-        {
-          "version": "0.8.0",
-          "buildVersion": "15",
-          "date": "2026-11-27T10:04:51Z",
-          "localizedDescription": "Build 15",
-          "downloadURL": "https://github.com/Thyxo/Insta-Prediction/releases/download/v0.8.0-15/InstaPrediction.ipa",
-          "size": 484274,
-          "minOSVersion": "18.0"
         }
       ],
-      "version": "0.9.7",
-      "versionDate": "2026-12-05T18:50:29Z",
-      "downloadURL": "https://github.com/Thyxo/Insta-Prediction/releases/download/v0.9.7-24/InstaPrediction.ipa",
-      "size": 578046
+      "version": "0.9.8",
+      "versionDate": "2026-12-23T13:09:14Z",
+      "downloadURL": "https://github.com/Thyxo/Insta-Prediction/releases/download/v0.9.8-25/InstaPrediction.ipa",
+      "size": 578321
     }
   ],
   "news": []
